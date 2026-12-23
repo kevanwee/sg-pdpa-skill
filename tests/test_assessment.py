@@ -1,4 +1,5 @@
 """The assessment check: full coverage, recommendations for gaps, and no finding without retrieved provision text."""
+import importlib.util
 import json
 import subprocess
 import sys
@@ -67,6 +68,29 @@ class AssessmentTests(unittest.TestCase):
         self.finding("transfer", "risk", "s 26 read with the First Schedule", recommendation="x")
         errors = " ".join(self.call("check", self.run_dir, expect=1)["errors"])
         self.assertIn("First Schedule without its retrieved text", errors)
+
+    def test_every_section_in_a_reference_is_found(self):
+        spec = importlib.util.spec_from_file_location("assessment", SCRIPT)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        for reference, expected in {
+            "s 26(1)": "26", "ss 13(1)(a)(ii) and 15": "13 15", "sections 21, 22 and 22A": "21 22 22A",
+            "ss 26A to 26E": "26A 26B 26C 26D 26E", "ss 26A-26E": "26A 26B 26C 26D 26E",
+            "ss 13–15": "13 14 15", "ss 13(1) to 15A": "13 14 15 15A", "s 13 to s 15": "13 14 15",
+            "ss 13 or 14": "13 14", "s 13 & 14": "13 14", "s 13, and 14": "13 14", "s13": "13",
+            "s 13 read with s 20": "13 20", "ss 13, 14, or 18": "13 14 18", "s 26 (1) and 25": "26 25",
+            "PDPA 2012 s 24": "24", "Part 9": "",
+        }.items():
+            with self.subTest(reference):
+                self.assertEqual(module.cited_sections(reference), set(expected.split()))
+
+    def test_a_range_needs_the_text_of_the_sections_in_the_middle(self):
+        self.call("add-provision", self.run_dir, "--section", "26A", "--section", "26E", "--file",
+                  self.base / "s26.txt", "--version", "SYNTHETIC", "--how", "Fixture")
+        self.finding("transfer", "risk", "ss 26A to 26E", recommendation="x")
+        errors = " ".join(self.call("check", self.run_dir, expect=1)["errors"])
+        for section in ("26B", "26C", "26D"):
+            self.assertIn(f"relies on s {section} without its retrieved text", errors)
 
     def test_gap_without_recommendation_unaddressed_item_and_false_quote_fail(self):
         self.call("add-provision", self.run_dir, "--section", "26", "--file", self.base / "s26.txt",
