@@ -27,7 +27,10 @@ HERE = Path(__file__).resolve().parent.parent
 ASSESSMENTS = ("meets", "gap", "risk", "unclear", "not-applicable")
 SEVERITIES = ("high", "medium", "low", "info")
 KINDS = ("legislation", "guidance", "policy", "playbook")
-SECTION = re.compile(r"\b(?:ss?|sections?)\.?\s+((?:\d+[A-Z]*(?:\(\w+\))*)(?:\s*(?:,|and|to|-|–)\s*\d+[A-Z]*(?:\(\w+\))*)*)", re.I)
+ONE = r"\d+[A-Z]*(?:\s*\(\w+\))*"
+JOIN = r"(?:\s*(?:,|;|&|/|-|–|—|\band\b|\bor\b|\bto\b|\bread with\b)\s*)+(?:(?:ss?|sections?)\b\.?\s*)?"
+SECTION = re.compile(rf"\b(?:ss?|sections?)\.?\s*({ONE}(?:{JOIN}{ONE})*)", re.I)
+RANGE = re.compile(r"(\d+[A-Z]*)\s*(?:-|–|—|\bto\b)\s*(?:(?:ss?|sections?)\b\.?\s*)?(\d+[A-Z]*)", re.I)
 NUMBER = re.compile(r"\d+[A-Z]*")
 SCHEDULE = re.compile(r"\b(First|Second|Third|Fourth|Fifth|Sixth|Seventh|Eighth|Ninth|Tenth|Eleventh)\s+Schedule\b", re.I)
 STANDARD_LIMITS = [
@@ -64,11 +67,27 @@ def checklist():
     return json.loads((HERE / "references" / "obligations.json").read_text(encoding="utf-8"))["items"]
 
 
+def checklist_sections():
+    """The Act's sections in the checklist, in order. Used to fill in a range such as ss 26A to 26E."""
+    numbers = {n for item in checklist() for n in item["sections"]}
+    return sorted(numbers, key=section_key)
+
+
+def section_key(number):
+    digits = re.match(r"\d+", number).group(0)
+    return int(digits), number[len(digits):]
+
+
 def cited_sections(reference):
     """Section numbers and schedules named in a standard reference, normalised for matching."""
     found = set()
     for match in SECTION.finditer(reference):
-        found.update(n.upper() for n in NUMBER.findall(re.sub(r"\(\w+\)", "", match.group(1))))
+        text = re.sub(r"\s*\(\w+\)", "", match.group(1)).upper()
+        found.update(NUMBER.findall(text))
+        for first, last in RANGE.findall(text):
+            low, high = section_key(first), section_key(last)
+            found.update(str(n) for n in range(low[0] + 1, high[0]))
+            found.update(n for n in checklist_sections() if low <= section_key(n) <= high)
     found.update(f"{m.group(1).title()} Schedule" for m in SCHEDULE.finditer(reference))
     return found
 
