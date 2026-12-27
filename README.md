@@ -5,6 +5,8 @@ Singapore's Personal Data Protection Act 2012 and the PDPC's Advisory Guidelines
 Concepts, obligation by obligation. Works with Codex and Claude Code. The helper is
 standard-library Python 3.11+.
 
+Part of [somnoire](https://github.com/kevanwee/somnoire), a stack of skills for legal professionals.
+
 ## Why
 
 PDPA reviews fail quietly: an obligation is never considered, or a finding rests on a
