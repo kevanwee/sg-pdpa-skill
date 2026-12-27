@@ -1,0 +1,10 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "sg-pdpa-skill",
+  "description": "Assess an activity against the PDPA, obligation by obligation.",
+  "author": {
+    "name": "Kevan Wee"
+  },
+  "repository": "https://github.com/kevanwee/sg-pdpa-skill",
+  "license": "MIT"
+}
